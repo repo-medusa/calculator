@@ -20,10 +20,16 @@ jobs:
           ref: main
           path: calculator
           persist-credentials: false
+      - name: Resolve Bundle main for this build
+        id: bundle_ref
+        run: |
+          sha=$(git ls-remote --exit-code https://github.com/fakelog/Bundle.git refs/heads/main | cut -f1)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: fakelog/Bundle
-          ref: 61080ea578c9de60af2a37d74001a24e3400a0ac
+          ref: ${{ steps.bundle_ref.outputs.sha }}
           path: Bundle
           persist-credentials: false
       - name: Build calculator on Arch Linux
@@ -46,12 +52,14 @@ jobs:
           bundle inspect --manifest Calculator.bundle | jq -e '
             .permission.required.wayland == true and .permission.required.device.dri == true'
           git -C calculator rev-parse HEAD > source.txt
+          git -C Bundle rev-parse HEAD > bundle-source.txt
       - uses: actions/upload-artifact@v4
         with:
           name: calculator
           path: |
             Calculator.bundle
             source.txt
+            bundle-source.txt
           if-no-files-found: error
 
   release:
@@ -68,11 +76,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           source_sha=$(<source.txt)
+          bundle_sha=$(<bundle-source.txt)
           checksum=$(sha256sum Calculator.bundle | cut -d' ' -f1)
           gh release create "experimental-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" Calculator.bundle \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Calculator · Arch Linux x86_64 · ${source_sha:0:8}" \
             --notes "Исходники: https://github.com/os-medusa/calculator/commit/$source_sha
+
+          Сборщик и встроенный runtime: https://github.com/fakelog/Bundle/commit/$bundle_sha
 
           Экспериментальная сборка для Arch Linux x86_64 и Wayland. Нужны системные библиотеки Arch, bubblewrap, FUSE и erofsfuse. Cutefish Toolkit и runtime встроены. Bundle CLI не требуется.
 
