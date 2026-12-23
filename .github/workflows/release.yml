@@ -1,0 +1,78 @@
+name: Calculator Bundle
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: os-medusa/calculator
+          ref: main
+          path: calculator
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: fakelog/Bundle
+          ref: 61080ea578c9de60af2a37d74001a24e3400a0ac
+          path: Bundle
+          persist-credentials: false
+      - name: Build calculator on Arch Linux
+        run: |
+          docker run --rm -v "$PWD/calculator:/src:ro" -v "$PWD/build.sh:/build.sh:ro" \
+            -v "$PWD/payload:/payload" archlinux:base bash /build.sh
+      - name: Build Bundle tools and embedded runtime
+        working-directory: Bundle
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools erofs-utils
+          rustup toolchain install 1.100.1 --profile minimal --target x86_64-unknown-linux-musl
+          cargo +1.100.1 build --locked --release --target x86_64-unknown-linux-musl
+      - name: Pack and verify
+        run: |
+          export PATH="$PWD/Bundle/target/x86_64-unknown-linux-musl/release:$PATH"
+          bundle pack payload org.medusium.Calculator bin/cutefish-calculator Calculator.bundle wayland device=dri
+          bundle verify Calculator.bundle
+          git -C calculator rev-parse HEAD > source.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calculator
+          path: |
+            Calculator.bundle
+            source.txt
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: calculator
+      - name: Publish Calculator.bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source_sha=$(<source.txt)
+          checksum=$(sha256sum Calculator.bundle | cut -d' ' -f1)
+          gh release create "experimental-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" Calculator.bundle \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Calculator · Arch Linux x86_64 · ${source_sha:0:8}" \
+            --notes "Исходники: https://github.com/os-medusa/calculator/commit/$source_sha
+
+          Экспериментальная сборка для Arch Linux x86_64 и Wayland. Нужны системные библиотеки Arch, bubblewrap, FUSE и erofsfuse. Cutefish Toolkit и runtime встроены. Bundle CLI не требуется.
+
+          После скачивания: \`chmod +x Calculator.bundle && ./Calculator.bundle\`
+
+          Файл без подписи издателя. SHA-256: \`$checksum\`"
