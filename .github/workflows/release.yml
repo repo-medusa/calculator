@@ -40,8 +40,10 @@ jobs:
       - name: Pack and verify
         run: |
           export PATH="$PWD/Bundle/target/x86_64-unknown-linux-musl/release:$PATH"
-          bundle pack payload org.medusium.Calculator bin/cutefish-calculator Calculator.bundle wayland device=dri
+          bundle pack payload --manifest bundle.toml -o Calculator.bundle
           bundle verify Calculator.bundle
+          bundle inspect --manifest Calculator.bundle | jq -e '
+            .permission.required.wayland == true and .permission.required.device.dri == true'
           git -C calculator rev-parse HEAD > source.txt
       - uses: actions/upload-artifact@v4
         with:
