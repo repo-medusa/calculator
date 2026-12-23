@@ -29,6 +29,7 @@ jobs:
       - name: Build calculator on Arch Linux
         run: |
           docker run --rm -v "$PWD/calculator:/src:ro" -v "$PWD/build.sh:/build.sh:ro" \
+            -v "$PWD/ci/cutefish-key.asc:/cutefish-key.asc:ro" \
             -v "$PWD/payload:/payload" archlinux:base bash /build.sh
       - name: Build Bundle tools and embedded runtime
         working-directory: Bundle
