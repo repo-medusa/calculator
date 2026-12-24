@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          repository: os-medusa/calculator
+          repository: cutefishos/calculator
           ref: main
           path: calculator
           persist-credentials: false
@@ -81,7 +81,7 @@ jobs:
           gh release create "experimental-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" Calculator.bundle \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Calculator · Arch Linux x86_64 · ${source_sha:0:8}" \
-            --notes "Исходники: https://github.com/os-medusa/calculator/commit/$source_sha
+            --notes "Исходники: https://github.com/cutefishos/calculator/commit/$source_sha
 
           Сборщик и встроенный runtime: https://github.com/fakelog/Bundle/commit/$bundle_sha
 
